@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#7c3aed" />
+  <title>VISUAL SEEKER</title>
+  <style>
+    :root{
+      --bg:#070b14; --panel:#0f172a; --card:#162038; --border:#273556;
+      --accent:#7c3aed; --accent2:#a855f7; --text:#f8fafc; --muted:#94a3b8;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;display:flex;flex-direction:column}
+    header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:#050811;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+    .brand{display:flex;flex-direction:column;line-height:1.1}
+    .brand strong{font-size:16px;letter-spacing:.4px}
+    .brand span{font-size:11px;color:var(--muted)}
+    .hdr-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    button,.btn{background:var(--card);color:var(--text);border:1px solid var(--border);padding:8px 12px;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+    button.primary,.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
+    button:disabled{opacity:.5;cursor:not-allowed}
+
+    .app{display:grid;grid-template-columns:1fr 340px;gap:12px;padding:12px;flex:1;max-width:1400px;width:100%;margin:0 auto}
+    @media (max-width:920px){.app{grid-template-columns:1fr}}
+
+    .preview-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+    .top-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .badge{font-size:11px;padding:4px 10px;border-radius:999px;background:rgba(124,58,237,.18);border:1px solid rgba(168,85,247,.4);color:#e9d5ff}
+
+    .stage{position:relative;background:repeating-conic-gradient(#111827 0% 25%, #0b1020 0% 50%) 50% / 20px 20px;border-radius:14px;min-height:360px;height:56dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--border)}
+    canvas{max-width:100%;max-height:100%;touch-action:none;border-radius:10px}
+    .empty-hint{position:absolute;text-align:center;color:var(--muted);padding:20px;max-width:320px}
+
+    .ai-box{display:flex;gap:8px}
+    .ai-box input{flex:1;background:#070b14;border:1px solid var(--border);color:var(--text);padding:11px 12px;border-radius:12px;font-size:13px}
+    .status{font-size:12px;color:#cbd5e1;min-height:18px}
+
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;max-height:calc(100dvh - 86px);overflow:auto}
+    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    .tabs button{justify-content:center;padding:8px 6px}
+    .tabs button.active{background:var(--accent);border-color:var(--accent)}
+    .pane{display:none;flex-direction:column;gap:10px}
+    .pane.active{display:flex}
+
+    .row{display:flex;flex-direction:column;gap:4px}
+    .row label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+    input[type="range"]{width:100%;accent-color:var(--accent2)}
+    select{width:100%;background:#070b14;color:var(--text);border:1px solid var(--border);padding:9px 10px;border-radius:10px;font-size:13px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .tpl{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:3px}
+    .tpl small{color:var(--muted);font-weight:400}
+    .layer{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border);padding:8px 10px;border-radius:10px;font-size:12px}
+    .layer.active{border-color:var(--accent2)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>VISUAL SEEKER</strong>
+      <span>AI Photo Studio • Preserved BG</span>
+    </div>
+    <div class="hdr-actions">
+      <label class="btn primary">+ Picha <input type="file" id="mainFile" accept="image/*" hidden /></label>
+      <label class="btn">+ BG/Kitu <input type="file" id="bgFile" accept="image/*" hidden /></label>
+      <button id="installBtn" style="display:none;">Install App</button>
+      <button id="exportBtn">Export</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="preview-card">
+      <div class="top-strip">
+        <span class="badge" id="modeBadge">Tool: Brush (Mask)</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="undoBtn">Undo</button>
+          <button id="compareBtn">Before/After</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <canvas id="canvas" width="900" height="600"></canvas>
+        <div class="empty-hint" id="emptyHint">
+          Bonyeza <strong>+ Picha</strong> kuanza kuedit.<br/>
+          Tumia <strong>+ BG/Kitu</strong> kuweka mandharinyuma au kitu nyuma ya mtu.
+        </div>
+      </div>
+
+      <div class="status" id="statusText">Tayari. (Zana za AI za server zinaweza kuunganishwa kupitia API_BASE).</div>
+
+      <div class="ai-box">
+        <input id="aiInput" type="text" placeholder="AI Assistant: mfano 'Ondoa mtu bila kuharibu background'..." />
+        <button class="primary" id="aiSend">Tuma</button>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="tabs">
+        <button class="active" data-pane="tools">Tools</button>
+        <button data-pane="adjust">Adjust</button>
+        <button data-pane="effects">Effects</button>
+        <button data-pane="templates">Templates</button>
+        <button data-pane="mosaic">Mosaic</button>
+        <button data-pane="layers">Layers</button>
+      </div>
+
+      <!-- TOOLS -->
+      <div class="pane active" id="pane-tools">
+        <div class="grid2">
+          <button id="tBrush" class="primary">Brush</button>
+          <button id="tEraser">Eraser</button>
+          <button id="tCutout">Cutout</button>
+          <button id="tAutoCut">Auto Cutout</button>
+          <button id="tRemoveBg">Remove BG</button>
+          <button id="tRemovePerson">Remove Person</button>
+          <button id="tEnhance">Enhance</button>
+          <button id="tClearMask">Clear Mask</button>
+        </div>
+        <div class="row">
+          <label>Ukubwa wa Brush/Eraser <span id="vSize">28px</span></label>
+          <input type="range" id="brushSize" min="4" max="120" value="28" />
+        </div>
+      </div>
+
+      <!-- ADJUST -->
+      <div class="pane" id="pane-adjust">
+        <div class="row"><label>Blur <span id="v-blur">0</span></label><input type="range" id="blur" min="0" max="20" value="0" /></div>
+        <div class="row"><label>Portrait <span id="v-portrait">0</span></label><input type="range" id="portrait" min="0" max="100" value="0" /></div>
+        <div class="row"><label>Saturation <span id="v-sat">100%</span></label><input type="range" id="sat" min="0" max="220" value="100" /></div>
+        <div class="row"><label>Vibrancy <span id="v-vib">0</span></label><input type="range" id="vib" min="0" max="100" value="0" /></div>
+        <div class="row"><label>Temperature <span id="v-temp">0</span></label><input type="range" id="temp" min="-50" max="50" value="0" /></div>
+        <div class="row"><label>Smoothness <span id="v-smooth">0</span></label><input type="range" id="smooth" min="0" max="100" value="0" /></div>
+        <div class="row"><label>Skin Tones <span id="v-skin">0</span></label><input type="range" id="skin" min="-40" max="40" value="0" /></div>
+        <div class="row"><label>Noise & Grains Remover <span id="v-denoise">0</span></label><input type="range" id="denoise" min="0" max="100" value="0" /></div>
+        <button id="resetAdj">Reset Adjust</button>
+      </div>
+
+      <!-- EFFECTS UNLIMITED -->
+      <div class="pane" id="pane-effects">
+        <div class="row">
+          <label>Effect Style</label>
+          <select id="fxStyle">
+            <option value="none">Normal</option>
+            <option value="cinema">Cinematic Teal/Orange</option>
+            <option value="noir">Moody Noir</option>
+            <option value="vintage">Film Vintage</option>
+            <option value="neon">Cyber Neon</option>
+            <option value="hdr">Crisp HDR</option>
+            <option value="dream">Dreamy Glow</option>
+          </select>
+        </div>
+        <div class="row"><label>Strength <span id="v-fxStr">50%</span></label><input type="range" id="fxStr" min="0" max="100" value="50" /></div>
+        <div class="row"><label>Unlimited Hue <span id="v-hue">0°</span></label><input type="range" id="hue" min="0" max="360" value="0" /></div>
+        <div class="row"><label>Contrast <span id="v-contrast">100%</span></label><input type="range" id="contrast" min="50" max="180" value="100" /></div>
+      </div>
+
+      <!-- TEMPLATES -->
+      <div class="pane" id="pane-templates">
+        <button class="tpl" data-tpl="editorial"><strong>Editorial Magazine</strong><small>Contrast safi + skin tones joto</small></button>
+        <button class="tpl" data-tpl="studio"><strong>Studio Portrait</strong><small>Smoothness + vibrancy iliyosawazishwa</small></button>
+        <button class="tpl" data-tpl="unified"><strong>Unified Background</strong><small>Mtu na BG waonekane sehemu moja</small></button>
+        <button class="tpl" data-tpl="poster"><strong>Creator Poster</strong><small>Rangi kali na muonekano wa tangazo</small></button>
+      </div>
+
+      <!-- MOSAIC FACE BRUSH -->
+      <div class="pane" id="pane-mosaic">
+        <div class="row">
+          <label>Aina ya Mosaic</label>
+          <select id="mosaicType">
+            <option value="pixel">Pixelate Classic</option>
+            <option value="block">Large Privacy Blocks</option>
+            <option value="frosted">Frosted Glass</option>
+            <option value="soft">Heavy Face Blur</option>
+          </select>
+        </div>
+        <div class="row"><label>Ukubwa <span id="v-mSize">14</span></label><input type="range" id="mSize" min="6" max="40" value="14" /></div>
+        <div class="grid2">
+          <button id="tMosaic" class="primary">Paka Mosaic</button>
+          <button id="clearMosaic">Futa Mosaic</button>
+        </div>
+      </div>
+
+      <!-- LAYERS -->
+      <div class="pane" id="pane-layers">
+        <div id="layerList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div class="grid2">
+          <button id="upLayer">Sogeza Juu</button>
+          <button id="downLayer">Sogeza Chini</button>
+        </div>
+        <div class="row">
+          <label>Harmonize BG Tone <span id="v-harm">0%</span></label>
+          <input type="range" id="harm" min="0" max="100" value="0" />
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const API_BASE = ""; // Weka URL ya backend yako ukishai-host, mfano "https://api.visualseeker.app"
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const maskC = document.createElement("canvas");
+    const maskCtx = maskC.getContext("2d");
+    const mosaicC = document.createElement("canvas");
+    const mosaicCtx = mosaicC.getContext("2d");
+
+    const state = {
+      tool: "brush",
+      drawing: false,
+      showBefore: false,
+      layers: [],
+      selected: 0,
+      history: [],
+      adj: { blur:0, portrait:0, sat:100, vib:0, temp:0, smooth:0, skin:0, denoise:0, fxStyle:"none", fxStr:50, hue:0, contrast:100, harm:0 }
+    };
+
+    const setStatus = (msg) => { document.getElementById("statusText").textContent = msg; };
+
+    function resize(w, h){
+      canvas.width = maskC.width = mosaicC.width = w;
+      canvas.height = maskC.height = mosaicC.height = h;
+    }
+
+    function pushHistory(){
+      if(state.history.length > 15) state.history.shift();
+      state.history.push({
+        adj: {...state.adj},
+        mask: maskC.toDataURL(),
+        mosaic: mosaicC.toDataURL(),
+        layers: state.layers.map(l => ({ name:l.name, src:l.img.src }))
+      });
+    }
+
+    function filterStr(){
+      const a = state.adj;
+      const b = Number(a.blur) + (a.denoise/100)*1.3 + (a.smooth/100)*1.7;
+      const sepia = Math.max(0, (Number(a.temp) + Number(a.skin)*0.6)/100)*28;
+      const sat = Number(a.sat) + Number(a.vib)*0.45;
+      const s = Number(a.fxStr)/100;
+      const fx = {
+        none:"",
+        cinema:`contrast(${100+25*s}%) saturate(${100+20*s}%) hue-rotate(${-12*s}deg)`,
+        noir:`grayscale(${100*s}%) contrast(${100+35*s}%)`,
+        vintage:`sepia(${55*s}%) contrast(${100-8*s}%)`,
+        neon:`saturate(${100+70*s}%) contrast(${100+20*s}%) hue-rotate(${25*s}deg)`,
+        hdr:`contrast(${100+40*s}%) saturate(${100+25*s}%)`,
+        dream:`brightness(${100+10*s}%) blur(${1.5*s}px)`
+      }[a.fxStyle] || "";
+      return `blur(${b.toFixed(2)}px) saturate(${sat}%) sepia(${sepia.toFixed(1)}%) hue-rotate(${a.hue}deg) contrast(${a.contrast}%) ${fx}`;
+    }
+
+    function renderLayers(){
+      const box = document.getElementById("layerList");
+      box.innerHTML = "";
+      state.layers.forEach((l, i) => {
+        const el = document.createElement("div");
+        el.className = "layer" + (i === state.selected ? " active" : "");
+        el.innerHTML = `<span>${i+1}. ${l.name}</span><button>Chagua</button>`;
+        el.querySelector("button").onclick = () => { state.selected = i; renderLayers(); render(); };
+        box.appendChild(el);
+      });
+    }
+
+    function render(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      if(!state.layers.length) return;
+      document.getElementById("emptyHint").style.display = "none";
+
+      ctx.save();
+      if(!state.showBefore) ctx.filter = filterStr();
+      state.layers.forEach(l => { if(l.img.complete) ctx.drawImage(l.img, 0, 0, canvas.width, canvas.height); });
+      ctx.restore();
+
+      if(!state.showBefore && Number(state.adj.portrait) > 0){
+        const k = Number(state.adj.portrait)/100;
+        const g = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.width*.18, canvas.width/2, canvas.height/2, canvas.width*.65);
+        g.addColorStop(0,"rgba(0,0,0,0)");
+        g.addColorStop(1,`rgba(2,6,23,${0.55*k})`);
+        ctx.fillStyle = g; ctx.fillRect(0,0,canvas.width,canvas.height);
+      }
+
+      if(!state.showBefore && Number(state.adj.harm) > 0){
+        ctx.save();
+        ctx.globalAlpha = (Number(state.adj.harm)/100)*0.22;
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.restore();
+      }
+
+      ctx.drawImage(mosaicC, 0, 0);
+
+      if(state.tool === "brush" || state.tool === "eraser"){
+        ctx.save(); ctx.globalAlpha = 0.35; ctx.drawImage(maskC, 0, 0); ctx.restore();
+      }
+    }
+
+    function pos(e){
+      const r = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x:((t.clientX-r.left)*canvas.width)/r.width, y:((t.clientY-r.top)*canvas.height)/r.height };
+    }
+
+    function mosaicAt(p){
+      const size = Number(document.getElementById("mSize").value);
+      const type = document.getElementById("mosaicType").value;
+      const rad = size * 2.2;
+      const sx = Math.max(0, Math.floor(p.x-rad)), sy = Math.max(0, Math.floor(p.y-rad));
+      const sw = Math.min(canvas.width-sx, Math.ceil(rad*2)), sh = Math.min(canvas.height-sy, Math.ceil(rad*2));
+      if(sw<=0 || sh<=0) return;
+
+      const tmp = document.createElement("canvas");
+      const f = type==="block"?0.05:type==="pixel"?0.1:0.16;
+      tmp.width = Math.max(1, Math.floor(sw*f)); tmp.height = Math.max(1, Math.floor(sh*f));
+      const tctx = tmp.getContext("2d");
+      tctx.imageSmoothingEnabled = type==="frosted" || type==="soft";
+      if(type==="soft") tctx.filter = "blur(2px)";
+      tctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, tmp.width, tmp.height);
+
+      mosaicCtx.save();
+      mosaicCtx.beginPath(); mosaicCtx.arc(p.x, p.y, rad, 0, Math.PI*2); mosaicCtx.clip();
+      mosaicCtx.imageSmoothingEnabled = type==="frosted" || type==="soft";
+      mosaicCtx.drawImage(tmp, 0, 0, tmp.width, tmp.height, sx, sy, sw, sh);
+      mosaicCtx.restore();
+      render();
+    }
+
+    function paint(p){
+      if(!state.layers.length) return;
+      if(state.tool === "mosaic") return mosaicAt(p);
+      const size = Number(document.getElementById("brushSize").value);
+      maskCtx.save();
+      maskCtx.globalCompositeOperation = state.tool==="eraser" ? "destination-out" : "source-over";
+      maskCtx.fillStyle = "#a855f7";
+      maskCtx.beginPath(); maskCtx.arc(p.x, p.y, size/2, 0, Math.PI*2); maskCtx.fill();
+      maskCtx.restore();
+      render();
+    }
+
+    function setTool(t){
+      state.tool = t;
+      document.getElementById("modeBadge").textContent = "Tool: " + t.toUpperCase();
+      ["tBrush","tEraser","tMosaic"].forEach(id => document.getElementById(id).classList.remove("primary"));
+      if(t==="brush") tBrush.classList.add("primary");
+      if(t==="eraser") tEraser.classList.add("primary");
+      if(t==="mosaic") tMosaic.classList.add("primary");
+    }
+
+    // Tabs
+    document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+      document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
+      document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+      b.classList.add("active");
+      document.getElementById("pane-"+b.dataset.pane).classList.add("active");
+    });
+
+    // Uploads
+    function loadImg(file, isBg){
+      if(!file) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          if(!isBg || !state.layers.length){
+            const s = Math.min(1, 960/img.naturalWidth);
+            resize(Math.round(img.naturalWidth*s), Math.round(img.naturalHeight*s));
+            state.layers = [{ name:"Mtu / Picha Kuu", img }];
+            state.selected = 0;
+          } else {
+            state.layers.unshift({ name:"BG / Kitu", img });
+            state.selected = 0;
+          }
+          pushHistory(); renderLayers(); render();
+          setStatus("Picha imepakiwa.");
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    }
+    mainFile.onchange = e => loadImg(e.target.files[0], false);
+    bgFile.onchange = e => loadImg(e.target.files[0], true);
+
+    // Controls
+    const bind = (id, key, fmt) => {
+      const el = document.getElementById(id);
+      const lbl = document.getElementById("v-"+id);
+      el.oninput = () => { state.adj[key] = Number(el.value); if(lbl) lbl.textContent = fmt(el.value); render(); };
+    };
+    bind("blur","blur",v=>v); bind("portrait","portrait",v=>v); bind("sat","sat",v=>v+"%");
+    bind("vib","vib",v=>v); bind("temp","temp",v=>v); bind("smooth","smooth",v=>v);
+    bind("skin","skin",v=>v); bind("denoise","denoise",v=>v);
+    bind("fxStr","fxStr",v=>v+"%"); bind("hue","hue",v=>v+"°"); bind("contrast","contrast",v=>v+"%"); bind("harm","harm",v=>v+"%");
+    fxStyle.onchange = e => { state.adj.fxStyle = e.target.value; render(); };
+    brushSize.oninput = e => vSize.textContent = e.target.value+"px";
+    mSize.oninput = e => vMSize.textContent = e.target.value;
+
+    // Templates
+    document.querySelectorAll(".tpl").forEach(btn => btn.onclick = () => {
+      const t = btn.dataset.tpl;
+      if(t==="editorial") Object.assign(state.adj,{contrast:122,sat:112,skin:14,fxStyle:"cinema",fxStr:45});
+      if(t==="studio") Object.assign(state.adj,{smooth:35,denoise:30,vib:20,fxStyle:"none"});
+      if(t==="unified") Object.assign(state.adj,{harm:45,temp:8,sat:118,fxStyle:"hdr",fxStr:35});
+      if(t==="poster") Object.assign(state.adj,{contrast:135,sat:145,vib:35,fxStyle:"neon",fxStr:30});
+      pushHistory(); render(); setStatus("Template imetumika: "+t);
+    });
+
+    // Tools
+    tBrush.onclick = () => setTool("brush");
+    tEraser.onclick = () => setTool("eraser");
+    tMosaic.onclick = () => setTool("mosaic");
+    tClearMask.onclick = () => { maskCtx.clearRect(0,0,maskC.width,maskC.height); render(); };
+    clearMosaic.onclick = () => { mosaicCtx.clearRect(0,0,mosaicC.width,mosaicC.height); render(); };
+
+    tCutout.onclick = () => {
+      const l = state.layers[state.selected]; if(!l) return;
+      const out = document.createElement("canvas"); out.width=canvas.width; out.height=canvas.height;
+      const o = out.getContext("2d"); o.drawImage(maskC,0,0); o.globalCompositeOperation="source-in"; o.drawImage(l.img,0,0,out.width,out.height);
+      const img = new Image(); img.onload = () => { l.img=img; maskCtx.clearRect(0,0,maskC.width,maskC.height); pushHistory(); render(); };
+      img.src = out.toDataURL("image/png");
+    };
+
+    async function runAI(endpoint, extra={}){
+      if(!state.layers.length) return setStatus("Pakia picha kwanza.");
+      setStatus("Inatuma kwenye AI...");
+      try{
+        const res = await fetch(`${API_BASE}/api/${endpoint}`,{
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({ image:canvas.toDataURL("image/png"), mask:maskC.toDataURL("image/png"), ...extra })
+        });
+        if(!res.ok) throw new Error("Backend haijaunganishwa");
+        const data = await res.json();
+        if(data.imageUrl){
+          const img = new Image();
+          img.onload = () => { state.layers[state.selected].img=img; maskCtx.clearRect(0,0,maskC.width,maskC.height); pushHistory(); render(); setStatus("Imekamilika!"); };
+          img.src = data.imageUrl;
+        }
+      }catch(_){
+        // Fallback safi ya ndani ili usikwame kama bado hujaweka server
+        if(endpoint==="remove-person"){
+          const out = document.createElement("canvas"); out.width=canvas.width; out.height=canvas.height;
+          const o = out.getContext("2d");
+          o.drawImage(state.layers[state.selected].img,0,0,out.width,out.height);
+          o.save(); o.filter="blur(10px)"; o.drawImage(maskC,0,0); o.restore();
+          const img = new Image(); img.onload = () => { state.layers[state.selected].img=img; pushHistory(); render(); };
+          img.src = out.toDataURL("image/png");
+          setStatus("Preview ya ndani imetumika (unganisha /api/remove-person kwa AI halisi).");
+        } else {
+          setStatus("Server ya AI bado haijaunganishwa. Weka API_BASE kwenye code.");
+        }
+      }
+    }
+
+    tAutoCut.onclick = () => runAI("auto-cutout");
+    tRemoveBg.onclick = () => runAI("remove-bg");
+    tRemovePerson.onclick = () => runAI("remove-person",{preserveBackground:true});
+    tEnhance.onclick = () => { state.adj.contrast = Math.min(180, state.adj.contrast+15); state.adj.denoise = Math.min(100, state.adj.denoise+20); render(); runAI("enhance"); };
+    aiSend.onclick = () => runAI("assistant",{prompt:aiInput.value});
+
+    // Layers
+    upLayer.onclick = () => { const i=state.selected; if(i<state.layers.length-1){ [state.layers[i],state.layers[i+1]]=[state.layers[i+1],state.layers[i]]; state.selected=i+1; renderLayers(); render(); } };
+    downLayer.onclick = () => { const i=state.selected; if(i>0){ [state.layers[i],state.layers[i-1]]=[state.layers[i-1],state.layers[i]]; state.selected=i-1; renderLayers(); render(); } };
+
+    // Drawing
+    ["mousedown","touchstart"].forEach(ev => canvas.addEventListener(ev, e => { e.preventDefault(); state.drawing=true; paint(pos(e)); }));
+    ["mousemove","touchmove"].forEach(ev => canvas.addEventListener(ev, e => { if(!state.drawing) return; e.preventDefault(); paint(pos(e)); }));
+    ["mouseup","touchend","mouseleave"].forEach(ev => canvas.addEventListener(ev, () => { if(state.drawing){ state.drawing=false; pushHistory(); } }));
+
+    compareBtn.onmousedown = compareBtn.ontouchstart = () => { state.showBefore=true; render(); };
+    compareBtn.onmouseup = compareBtn.ontouchend = compareBtn.onmouseleave = () => { state.showBefore=false; render(); };
+
+    undoBtn.onclick = () => {
+      const prev = state.history.pop(); if(!prev) return;
+      state.adj = {...prev.adj};
+      const m = new Image(); m.onload = () => { maskCtx.clearRect(0,0,maskC.width,maskC.height); maskCtx.drawImage(m,0,0); render(); }; m.src = prev.mask;
+      const mo = new Image(); mo.onload = () => { mosaicCtx.clearRect(0,0,mosaicC.width,mosaicC.height); mosaicCtx.drawImage(mo,0,0); render(); }; mo.src = prev.mosaic;
+    };
+
+    resetAdj.onclick = () => { state.adj = { blur:0, portrait:0, sat:100, vib:0, temp:0, smooth:0, skin:0, denoise:0, fxStyle:"none", fxStr:50, hue:0, contrast:100, harm:0 }; render(); };
+
+    exportBtn.onclick = () => {
+      const a = document.createElement("a");
+      a.download = "visual-seeker.png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    };
+
+    // PWA install prompt
+    let deferredPrompt;
+    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt=e; installBtn.style.display="inline-flex"; });
+    installBtn.onclick = async () => { if(!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; installBtn.style.display="none"; };
+  </script>
+</body>
+</html>
